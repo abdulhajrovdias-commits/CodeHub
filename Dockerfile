@@ -1,7 +1,13 @@
-FROM python:3.12-slim
-RUN apt-get update && apt-get install -y --no-install-recommends libseccomp2 && rm -rf /var/lib/apt/lists/*
-WORKDIR /runner
-COPY sandbox.py server.py ./
-ENV PYTHONDONTWRITEBYTECODE=1
-USER 65534:65534
-CMD ["python","-I","-B","/runner/server.py"]
+FROM node:22-bookworm-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+COPY package*.json ./
+COPY prisma ./prisma
+RUN npm ci && npx prisma generate
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+ENV NODE_ENV=production
+USER node
+EXPOSE 3000
+CMD ["sh","-c","npx prisma migrate deploy && npm start"]
