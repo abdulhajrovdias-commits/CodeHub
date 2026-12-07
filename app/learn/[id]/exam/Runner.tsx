@@ -29,6 +29,8 @@ export default function Runner({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [current, setCurrent] = useState(0);
+  const [confirm, setConfirm] = useState(false);
   const identity = useRef({ tab: "", profile: "" });
   async function send(op: string, data: Record<string, unknown> = {}) {
     const r = await fetch("/api/exam", {
@@ -75,6 +77,8 @@ export default function Runner({
       } catch {
         setAnswers({});
       }
+      setCurrent(0);
+      setConfirm(false);
       setRun(result);
       if (result.rules.includes("fullscreen") && !full) {
         setMessage("Полный экран недоступен. Состояние отмечено в журнале.");
@@ -178,7 +182,12 @@ export default function Runner({
   }, [run, id]);
   async function finish(event: React.FormEvent) {
     event.preventDefault();
-    if (!run || busy) return;
+    if (
+      !run ||
+      busy ||
+      !run.questions.every((q) => q.options.includes(answers[q.id]))
+    )
+      return;
     setBusy(true);
     try {
       await send("finish", { runId: run.runId, answers });
@@ -205,36 +214,165 @@ export default function Runner({
       <h2>{final ? "Итоговый тест" : "Тренировочный тест"}</h2>
       {message && <p role="status">{message}</p>}
       {run ? (
-        <form onSubmit={finish}>
-          {run.questions.map((q, i) => (
-            <fieldset key={q.id}>
-              <legend>
-                {i + 1}. {q.prompt}
-              </legend>
-              {q.options.map((o) => (
-                <label className="option" key={o}>
-                  <input
-                    type="radio"
-                    required
-                    name={"q" + q.id}
-                    checked={answers[q.id] === o}
-                    onChange={() => {
-                      const updated = { ...answers, [q.id]: o };
-                      setAnswers(updated);
-                      try {
-                        sessionStorage.setItem(
-                          "exam-draft-" + run.runId,
-                          JSON.stringify(updated),
-                        );
-                      } catch {}
-                    }}
-                  />
-                  {o}
-                </label>
-              ))}
-            </fieldset>
-          ))}
-          <button disabled={busy}>Завершить и получить оценку</button>
+        <form onSubmit={finish} className="exam-form">
+          <div className="exam-progress">
+            <span>
+              Вопрос {current + 1} из {run.questions.length}
+            </span>
+            <span>
+              Отвечено{" "}
+              {
+                run.questions.filter((q) => q.options.includes(answers[q.id]))
+                  .length
+              }{" "}
+              из {run.questions.length}
+            </span>
+          </div>
+          <progress
+            aria-label="Заполненные ответы"
+            value={
+              run.questions.filter((q) => q.options.includes(answers[q.id]))
+                .length
+            }
+            max={run.questions.length}
+          />
+          <div className="exam-layout">
+            <div className="exam-question" key={run.questions[current].id}>
+              <fieldset>
+                <legend>{run.questions[current].prompt}</legend>
+                {run.questions[current].options.map((option, i) => (
+                  <label
+                    className={
+                      "exam-option " +
+                      (answers[run.questions[current].id] === option
+                        ? "chosen"
+                        : "")
+                    }
+                    key={option}
+                  >
+                    <input
+                      type="radio"
+                      aria-label={option}
+                      name={"q" + run.questions[current].id}
+                      checked={answers[run.questions[current].id] === option}
+                      onChange={() => {
+                        const updated = {
+                          ...answers,
+                          [run.questions[current].id]: option,
+                        };
+                        setAnswers(updated);
+                        setConfirm(false);
+                        try {
+                          sessionStorage.setItem(
+                            "exam-draft-" + run.runId,
+                            JSON.stringify(updated),
+                          );
+                        } catch {}
+                      }}
+                    />
+                    <span className="option-letter">
+                      {String.fromCharCode(65 + i)}
+                    </span>
+                    <span>{option}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <div className="exam-navigation">
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={current === 0 || busy}
+                  onClick={() => setCurrent((i) => i - 1)}
+                >
+                  ← Назад
+                </button>
+                {current < run.questions.length - 1 ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setCurrent((i) => i + 1)}
+                  >
+                    Далее →
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      !run.questions.every((q) =>
+                        q.options.includes(answers[q.id]),
+                      )
+                    }
+                    onClick={() => setConfirm(true)}
+                  >
+                    Завершить тест
+                  </button>
+                )}
+              </div>
+            </div>
+            <aside className="exam-palette">
+              <h3>Вопросы</h3>
+              <div className="question-map">
+                {run.questions.map((q, i) => (
+                  <button
+                    type="button"
+                    key={q.id}
+                    aria-label={
+                      "Вопрос " +
+                      (i + 1) +
+                      (q.options.includes(answers[q.id]) ? ", отвечено" : "")
+                    }
+                    aria-current={i === current ? "step" : undefined}
+                    className={
+                      (i === current ? "active " : "") +
+                      (q.options.includes(answers[q.id]) ? "answered" : "")
+                    }
+                    disabled={busy}
+                    onClick={() => setCurrent(i)}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+              <p className="muted">
+                Зелёный цвет — ответ выбран. Можно вернуться к любому вопросу.
+              </p>
+              {run.questions.every((q) =>
+                q.options.includes(answers[q.id]),
+              ) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirm(true)}
+                >
+                  Проверить все ответы
+                </button>
+              )}
+            </aside>
+          </div>
+          {confirm && (
+            <div className="finish-confirm">
+              <strong>Завершить попытку?</strong>
+              <p>
+                {final
+                  ? "Итоговый тест можно сдать один раз."
+                  : "Результат будет сохранён."}
+              </p>
+              <div className="inline">
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() => setConfirm(false)}
+                >
+                  Вернуться к вопросам
+                </button>
+                <button type="submit" disabled={busy}>
+                  {busy ? "Сохраняем…" : "Завершить и получить оценку"}
+                </button>
+              </div>
+            </div>
+          )}
         </form>
       ) : (
         <>

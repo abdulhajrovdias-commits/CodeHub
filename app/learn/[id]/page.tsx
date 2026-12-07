@@ -6,6 +6,7 @@ import { submit } from "../../../lib/actions";
 import Runner from "./exam/Runner";
 import { Rule } from "../../../lib/exam/rules";
 import Notebook from "./Notebook";
+import Results, { ReviewAnswer } from "./Results";
 export default async function Lesson({
   params,
 }: {
@@ -35,6 +36,11 @@ export default async function Lesson({
     },
   });
   if (!l) notFound();
+  const next = await db.lesson.findFirst({
+    where: { courseId: l.courseId, id: { gt: id } },
+    orderBy: { id: "asc" },
+    select: { id: true, title: true },
+  });
   return (
     <>
       <Link href="/">← Кабинет</Link>
@@ -100,37 +106,20 @@ export default async function Lesson({
           )}
         </>
       )}
-      <section id="results">
-        <h2>Мои попытки</h2>
-        {!l.attempts.length && <p>Ответов пока нет.</p>}
-        {l.attempts.map((a) => (
-          <article key={a.id}>
-            <strong>
-              {a.score}% ·{" "}
-              {a.passed
-                ? "Урок пройден"
-                : l.exam?.final
-                  ? "Тест завершён"
-                  : "Попробуйте ещё раз"}
-            </strong>
-            <p>
-              {a.createdAt.toLocaleString("ru-RU", { timeZone: "UTC" })} UTC
-            </p>
-            {(
-              a.answers as {
-                question: string;
-                value: string;
-                correct: boolean;
-              }[]
-            ).map((v, i) => (
-              <p key={i}>
-                {v.correct ? "✓" : "✗"} {v.question} — <code>{v.value}</code>
-              </p>
-            ))}
-            {a.feedback && <p>Преподаватель: {a.feedback}</p>}
-          </article>
-        ))}
-      </section>
+      <Results
+        attempts={l.attempts.map((a) => ({
+          id: a.id,
+          score: a.score,
+          passed: a.passed,
+          createdAt: a.createdAt.toISOString(),
+          answers: a.answers as ReviewAnswer[],
+          feedback: a.feedback,
+        }))}
+        final={Boolean(l.exam?.final)}
+        coding={Boolean(l.coding)}
+        nextHref={next ? "/learn/" + next.id : undefined}
+        nextTitle={next?.title}
+      />
     </>
   );
 }
