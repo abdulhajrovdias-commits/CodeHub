@@ -3,5 +3,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends libseccomp2 && 
 WORKDIR /runner
 COPY sandbox.py server.py ./
 ENV PYTHONDONTWRITEBYTECODE=1
+RUN chmod -R a+rX /runner
 USER 65534:65534
 CMD ["python","-I","-B","/runner/server.py"]
