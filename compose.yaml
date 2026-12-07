@@ -1,0 +1,44 @@
+name: codehub
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: codehub
+      POSTGRES_USER: codehub_app
+      POSTGRES_PASSWORD: ${CODEHUB_DB_PASSWORD:?Run setup first}
+    volumes:
+      - course_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codehub_app -d codehub"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  web:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://codehub_app:${CODEHUB_DB_PASSWORD}@db:5432/codehub
+      COOKIE_SECURE: "false"
+      PYTHON_RUNNER_URL: http://runner:8080
+    networks: [default, execution]
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+  runner:
+    build: ./runner
+    networks: [execution]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 32
+networks:
+  execution:
+    internal: true
+volumes:
+  course_data:

@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+model User {
+  id           Int          @id @default(autoincrement())
+  email        String       @unique
+  name         String
+  passwordHash String
+  role         Role         @default(STUDENT)
+  examRuns     ExamRun[]
+  sessions     Session[]
+  courses      Course[]
+  enrollments  Enrollment[]
+  attempts     Attempt[]
+}
+
+model Session {
+  hash      String   @id
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model Course {
+  id          Int          @id @default(autoincrement())
+  title       String
+  ownerId     Int
+  owner       User         @relation(fields: [ownerId], references: [id])
+  published   Boolean      @default(false)
+  seedKey     String?      @unique
+  lessons     Lesson[]
+  enrollments Enrollment[]
+}
+
+model Enrollment {
+  courseId  Int
+  userId    Int
+  course    Course   @relation(fields: [courseId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@id([courseId, userId])
+}
+
+model Lesson {
+  id        Int        @id @default(autoincrement())
+  courseId  Int
+  course    Course     @relation(fields: [courseId], references: [id])
+  title     String
+  theory    String
+  example   String
+  coding    CodingTask?
+  exam      Exam?
+  questions Question[]
+  attempts  Attempt[]
+}
+
+model Question {
+  id       Int      @id @default(autoincrement())
+  lessonId Int
+  lesson   Lesson   @relation(fields: [lessonId], references: [id])
+  prompt   String
+  options  String[]
+  expected String
+}
+
+model Attempt {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  lessonId  Int
+  student   User     @relation(fields: [studentId], references: [id])
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  createdAt DateTime @default(now())
+  answers   Json
+  score     Int
+  passed    Boolean
+  examRun   ExamRun?
+  feedback  String   @default("")
+
+  @@index([studentId, lessonId])
+}
+
+model LoginLimit {
+  key     String   @id
+  count   Int
+  started DateTime
+}
+
+model Exam {
+  lessonId Int       @id
+  lesson   Lesson    @relation(fields: [lessonId], references: [id])
+  final    Boolean
+  rules    String[]
+  runs     ExamRun[]
+}
+
+model ExamRun {
+  id        Int         @id @default(autoincrement())
+  lessonId  Int
+  exam      Exam        @relation(fields: [lessonId], references: [lessonId])
+  userId    Int
+  user      User        @relation(fields: [userId], references: [id])
+  final     Boolean
+  rules     String[]
+  started   DateTime    @default(now())
+  attemptId Int?        @unique
+  attempt   Attempt?    @relation(fields: [attemptId], references: [id])
+  ip        String
+  browser   String
+  actor     String
+  lastSeen  DateTime    @default(now())
+  events    ExamEvent[]
+
+  @@index([lessonId, userId])
+}
+
+model ExamEvent {
+  id        Int      @id @default(autoincrement())
+  runId     Int
+  run       ExamRun  @relation(fields: [runId], references: [id])
+  kind      String
+  createdAt DateTime @default(now())
+
+  @@index([runId, kind, createdAt])
+}
+
+model CodingTask {
+ lessonId Int @id
+ lesson Lesson @relation(fields:[lessonId],references:[id])
+ cases Json
+}
