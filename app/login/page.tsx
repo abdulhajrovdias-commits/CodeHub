@@ -13,7 +13,7 @@ export default async function Login({
   const { error } = await searchParams;
   return (
     <>
-      <h1>Начните изучать Python</h1>
+      <div className="login-hero"><div><small>CODEHUB / PYTHON</small><h1>Освойте Python.<br/>От идеи до кода.</h1><p>Интерактивные уроки, практические задачи, тесты и персональный прогресс в одной платформе.</p><div className="hero-features"><span>Изучайте</span><span>Практикуйтесь</span><span>Получайте оценку</span></div></div><div className="terminal-preview"><div className="terminal-top"><i/><i/><i/><span>main.py</span></div><pre><span>def</span> greet(name):<br/>    return f"Привет, {"{name}"}!"<br/><br/>print(greet("Python"))</pre><div className="terminal-output">› Привет, Python!<br/><small>Программа завершена</small></div></div></div>
       {error && <p role="alert">{errors[error]}</p>}
       <div className="grid">
         {[false, true].map((reg) => (

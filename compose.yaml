@@ -18,6 +18,8 @@ services:
     environment:
       DATABASE_URL: postgresql://codehub_app:${CODEHUB_DB_PASSWORD}@db:5432/codehub
       COOKIE_SECURE: "false"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
       PYTHON_RUNNER_URL: http://runner:8080
     networks: [default, execution]
     ports:

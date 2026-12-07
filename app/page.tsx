@@ -39,6 +39,10 @@ export default async function Home() {
           select: { id: true, name: true, email: true, role: true },
         })
       : [];
+  const enrolled = student ? courses.filter(c=>c.enrollments.length) : courses;
+  const total = enrolled.reduce((n,c)=>n+c.lessons.length,0);
+  const completed = enrolled.reduce((n,c)=>n+c.lessons.filter(l=>l.attempts.some(a=>a.passed)).length,0);
+  const enrollmentCount = courses.reduce((n,c)=>n+c._count.enrollments,0);
   return (
     <>
       <div className="bar">
@@ -50,7 +54,9 @@ export default async function Home() {
           <button className="quiet">Выйти</button>
         </form>
       </div>
-      <h1>{student ? "Моё обучение" : "Управление курсами"}</h1>
+      <div className="dashboard-hero"><div><small>PYTHON / {roles[u.role].toUpperCase()}</small><h1>{student ? "Моё обучение" : "Управление курсами"}</h1><p>{student?"Продолжайте учиться в своём темпе.":"Учебные материалы и результаты в одном кабинете."}</p></div><Link className="hero-action" href="/assistant">✦ Помощник Python →</Link></div>
+      <div className="metrics">{(student ? [["Мои курсы",enrolled.length],["Уроки пройдены",completed+" / "+total],["Прогресс",total?Math.round(completed*100/total)+"%":"0%"]] : [["Курсы",courses.length],["Уроки и задания",total],["Записи студентов",enrollmentCount]]).map(([label,value])=><div key={label} className="metric"><small>{label}</small><strong>{value}</strong></div>)}</div>
+      {u.role==="ADMIN"&&<section className="data-card"><div><h2>База данных PostgreSQL</h2><p>Пользователи, учебные материалы, попытки и журнал событий.</p></div><Link href="/database">Открыть статистику →</Link></section>}
       {!student && (
         <section>
           <h2>Новый курс</h2>
@@ -72,7 +78,7 @@ export default async function Home() {
           l.attempts.some((a) => a.passed),
         ).length;
         return (
-          <section key={c.id}>
+          <section key={c.id} className="course-card">
             <small>PYTHON · {c.lessons.length} уроков</small>
             <h2>{c.title}</h2>
             {student ? (

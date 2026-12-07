@@ -13,9 +13,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Link className="brand" href="/">
             <b>›_</b> CodeHub
           </Link>
-          <span>Практикум Python</span>
+          <nav className="top-nav"><Link href="/">Кабинет</Link><Link href="/progress">Прогресс</Link><Link href="/assistant" className="nav-ai">✦ Помощник</Link></nav>
         </header>
-        <main>{children}</main>
+        <main>{children}</main><footer>CodeHub · Практикум Python</footer>
       </body>
     </html>
   );

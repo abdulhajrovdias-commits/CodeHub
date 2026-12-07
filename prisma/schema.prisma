@@ -24,6 +24,7 @@ model User {
   courses      Course[]
   enrollments  Enrollment[]
   attempts     Attempt[]
+  tutoring     TutorMessage[]
 }
 
 model Session {
@@ -140,4 +141,15 @@ model CodingTask {
  lessonId Int @id
  lesson Lesson @relation(fields:[lessonId],references:[id])
  cases Json
+}
+
+model TutorMessage {
+  id Int @id @default(autoincrement())
+  userId Int
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  question String
+  answer String
+  source String
+  createdAt DateTime @default(now())
+  @@index([userId,id])
 }
