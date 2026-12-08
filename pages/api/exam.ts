@@ -46,12 +46,22 @@ export default async function handler(
       session.user.role !== "STUDENT"
     )
       throw new RequestError(403, "Войдите как студент.");
-    const { lessonId, runId, op, tab, profile, kind, answers } = req.body ?? {};
+    const {
+      lessonId,
+      runId,
+      op,
+      tab,
+      profile,
+      kind,
+      answers,
+      questionId,
+      value,
+    } = req.body ?? {};
     if (
       !Number.isSafeInteger(lessonId) ||
       lessonId <= 0 ||
       lessonId > 2147483647 ||
-      !["start", "tick", "event", "finish"].includes(op) ||
+      !["start", "tick", "event", "finish", "save"].includes(op) ||
       ![tab, profile].every(
         (k) => typeof k === "string" && /^[a-zA-Z0-9-]{1,64}$/.test(k),
       )
@@ -63,6 +73,7 @@ export default async function handler(
     const actor = hash(session.hash + "|" + tab);
     const payload = await db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId}::integer, ${lessonId}::integer)`;
+      await tx.$queryRaw`SELECT id FROM "Lesson" WHERE id=${lessonId} FOR UPDATE`;
       const exam = await tx.exam.findFirst({
         where: {
           lessonId,
@@ -93,6 +104,10 @@ export default async function handler(
             lessonId,
             userId,
             final: exam.final,
+            deadline: exam.durationMinutes
+              ? new Date(Date.now() + exam.durationMinutes * 60000)
+              : null,
+            draft: {},
             rules: exam.rules,
             ip: exam.rules.includes("ip") ? ip : "",
             browser: exam.rules.includes("browser") ? browser : "",
@@ -101,6 +116,48 @@ export default async function handler(
         });
       }
       const now = new Date();
+      const expired = Boolean(run.deadline && run.deadline <= now);
+      const draft = (run.draft ?? {}) as Record<string, string>;
+      if (expired) {
+        const questions = await tx.question.findMany({
+          where: { lessonId },
+          orderBy: { id: "asc" },
+        });
+        const graded = questions.map((q) => ({
+          question: q.prompt,
+          value: draft[q.id] ?? "Без ответа",
+          correct: draft[q.id] === q.expected,
+        }));
+        const score = Math.round(
+          (100 * graded.filter((a) => a.correct).length) / graded.length,
+        );
+        const attempt = await tx.attempt.create({
+          data: {
+            studentId: userId,
+            lessonId,
+            answers: graded,
+            score,
+            passed: graded.every((a) => a.correct),
+          },
+        });
+        await tx.examRun.update({
+          where: { id: run.id },
+          data: { attemptId: attempt.id },
+        });
+        return { expired: true, score };
+      }
+      if (op === "save") {
+        if (!Number.isSafeInteger(questionId) || typeof value !== "string")
+          throw new RequestError(400, "Некорректный ответ.");
+        const q = await tx.question.findFirst({
+          where: { id: questionId, lessonId },
+          select: { options: true },
+        });
+        if (!q || !q.options.includes(value))
+          throw new RequestError(400, "Некорректный ответ.");
+        draft[questionId] = value;
+        await tx.examRun.update({ where: { id: run.id }, data: { draft } });
+      }
       const events = new Set<string>();
       if (run.rules.includes("ip") && run.ip !== ip) events.add("ip");
       if (run.rules.includes("browser") && run.browser !== browser)
@@ -139,7 +196,14 @@ export default async function handler(
           select: { id: true, prompt: true, options: true },
           orderBy: { id: "asc" },
         });
-        return { runId: run.id, rules: run.rules, questions };
+        return {
+          runId: run.id,
+          rules: run.rules,
+          questions,
+          deadline: run.deadline?.toISOString() ?? null,
+          serverTime: now.toISOString(),
+          draft,
+        };
       }
       if (op === "finish") {
         const questions = await tx.question.findMany({
@@ -148,7 +212,11 @@ export default async function handler(
         });
         let result;
         try {
-          result = grade(questions, (id: number) => answers?.[String(id)]);
+          result = grade(questions, (id: number) => {
+            const q = questions.find((q) => q.id === id)!;
+            const answer = answers?.[String(id)];
+            return q.options.includes(answer) ? answer : undefined;
+          });
         } catch {
           throw new RequestError(400, "Ответьте на все вопросы.");
         }

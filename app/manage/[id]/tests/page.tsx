@@ -7,15 +7,29 @@ import styles from "./tests.module.css";
 function Rules({
   active,
   final,
+  duration = 0,
 }: {
   active: readonly string[];
   final: boolean;
+  duration?: number;
 }) {
   return (
     <>
       <label className="option">
         <input name="final" type="checkbox" defaultChecked={final} />
         Итоговый тест · одна завершённая попытка
+      </label>
+      <label>
+        Время на тест, минут (0 — без ограничения)
+        <input
+          name="duration"
+          type="number"
+          min={0}
+          max={180}
+          step={1}
+          defaultValue={duration}
+          required
+        />
       </label>
       <h3>Проверка честности</h3>
       <div className={styles.grid}>
@@ -101,7 +115,20 @@ export default async function Tests({
             </summary>
             <form action={updateExam.bind(null, id, e.lessonId)}>
               <p>Изменения действуют для новых попыток.</p>
-              <Rules active={e.rules} final={e.final} />
+              <label>
+                Название теста
+                <input
+                  name="title"
+                  defaultValue={e.lesson.title}
+                  required
+                  maxLength={160}
+                />
+              </label>
+              <Rules
+                active={e.rules}
+                final={e.final}
+                duration={e.durationMinutes}
+              />
               <button>Сохранить настройки</button>
             </form>
           </details>

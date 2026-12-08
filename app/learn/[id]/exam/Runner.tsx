@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { rules, Rule } from "../../../../lib/exam/rules";
 type Run = {
   runId: number;
+  deadline: string | null;
+  serverTime: string;
+  draft: Record<string, string>;
   rules: Rule[];
   questions: { id: number; prompt: string; options: string[] }[];
 };
@@ -19,11 +22,13 @@ export default function Runner({
   final,
   active,
   closed,
+  duration,
 }: {
   id: number;
   final: boolean;
   active: Rule[];
   closed: boolean;
+  duration: number;
 }) {
   const [run, setRun] = useState<Run | null>(null),
     [busy, setBusy] = useState(false),
@@ -31,6 +36,8 @@ export default function Runner({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [current, setCurrent] = useState(0);
   const [confirm, setConfirm] = useState(false);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const expiresAt = useRef(0);
   const identity = useRef({ tab: "", profile: "" });
   async function send(op: string, data: Record<string, unknown> = {}) {
     const r = await fetch("/api/exam", {
@@ -41,6 +48,11 @@ export default function Runner({
     });
     const body = await r.json();
     if (!r.ok) throw Error(body.error || "Нет связи с сервером.");
+    if (body.expired) {
+      window.history.replaceState(null, "", "/learn/" + id + "#results");
+      window.location.reload();
+      throw Error("Время закончилось.");
+    }
     return body;
   }
   async function start() {
@@ -68,6 +80,16 @@ export default function Runner({
         }
       }
       const result: Run = await send("start");
+      expiresAt.current = result.deadline
+        ? Date.now() +
+          new Date(result.deadline).getTime() -
+          new Date(result.serverTime).getTime()
+        : 0;
+      setRemaining(
+        result.deadline
+          ? Math.max(0, Math.ceil((expiresAt.current - Date.now()) / 1000))
+          : null,
+      );
       try {
         setAnswers(
           JSON.parse(
@@ -77,6 +99,7 @@ export default function Runner({
       } catch {
         setAnswers({});
       }
+      if (result.deadline) setAnswers(result.draft);
       setCurrent(0);
       setConfirm(false);
       setRun(result);
@@ -168,6 +191,21 @@ export default function Runner({
         options,
       );
     }
+    let requestedExpiry = false;
+    const clock = window.setInterval(() => {
+      if (!run.deadline) return;
+      const seconds = Math.max(
+        0,
+        Math.ceil((expiresAt.current - Date.now()) / 1000),
+      );
+      setRemaining(seconds);
+      if (seconds === 0 && !requestedExpiry) {
+        requestedExpiry = true;
+        void send("tick", { runId: run.runId }).catch(() => {
+          requestedExpiry = false;
+        });
+      }
+    }, 1000);
     const timer = window.setInterval(() => {
       void send("tick", { runId: run.runId }).catch(() =>
         setMessage(
@@ -178,6 +216,7 @@ export default function Runner({
     return () => {
       controller.abort();
       clearInterval(timer);
+      clearInterval(clock);
     };
   }, [run, id]);
   async function finish(event: React.FormEvent) {
@@ -215,6 +254,15 @@ export default function Runner({
       {message && <p role="status">{message}</p>}
       {run ? (
         <form onSubmit={finish} className="exam-form">
+          {remaining !== null && (
+            <p
+              className={"exam-timer " + (remaining < 60 ? "urgent" : "")}
+              role="timer"
+            >
+              Осталось {Math.floor(remaining / 60)}:
+              {String(remaining % 60).padStart(2, "0")}
+            </p>
+          )}
           <div className="exam-progress">
             <span>
               Вопрос {current + 1} из {run.questions.length}
@@ -255,11 +303,31 @@ export default function Runner({
                       aria-label={option}
                       name={"q" + run.questions[current].id}
                       checked={answers[run.questions[current].id] === option}
-                      onChange={() => {
+                      disabled={busy || remaining === 0}
+                      onChange={async () => {
                         const updated = {
                           ...answers,
                           [run.questions[current].id]: option,
                         };
+                        if (run.deadline) {
+                          setBusy(true);
+                          try {
+                            await send("save", {
+                              runId: run.runId,
+                              questionId: run.questions[current].id,
+                              value: option,
+                            });
+                          } catch (e) {
+                            setMessage(
+                              e instanceof Error
+                                ? e.message
+                                : "Ответ не сохранён.",
+                            );
+                            return;
+                          } finally {
+                            setBusy(false);
+                          }
+                        }
                         setAnswers(updated);
                         setConfirm(false);
                         try {
@@ -382,6 +450,13 @@ export default function Runner({
               : "Тест можно пройти повторно."}{" "}
             После обновления страницы начатую попытку можно продолжить.
           </p>
+          {duration > 0 && (
+            <p>
+              <strong>Лимит времени: {duration} мин.</strong> Ответы сохраняются
+              по мере выбора. По истечении времени засчитываются сохранённые
+              ответы.
+            </p>
+          )}
           <h3>Правила попытки</h3>
           {active.length ? (
             <ul>

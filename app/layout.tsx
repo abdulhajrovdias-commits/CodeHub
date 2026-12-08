@@ -2,13 +2,16 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import "./style.css";
 import ThemeSwitch from "./ThemeSwitch";
+import LanguageSwitch from "./LanguageSwitch";
+import { language } from "../lib/language";
 export const metadata = {
-  title: "CodeHub · Практикум Python",
+  title: "CodeHub · Python",
   description: "Уроки, практика и прогресс в Python",
 };
-export default function Layout({ children }: { children: ReactNode }) {
+export default async function Layout({ children }: { children: ReactNode }) {
+  const { lang, t } = await language();
   return (
-    <html lang="ru" suppressHydrationWarning>
+    <html lang={lang} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -23,12 +26,13 @@ export default function Layout({ children }: { children: ReactNode }) {
             <b>›_</b> CodeHub
           </Link>
           <nav className="top-nav">
-            <Link href="/">Кабинет</Link>
-            <Link href="/progress">Прогресс</Link>
+            <Link href="/">{t.home}</Link>
+            <Link href="/progress">{t.progress}</Link>
             <Link href="/assistant" className="nav-ai">
-              ✦ Помощник
+              ✦ {t.assistant}
             </Link>
-            <ThemeSwitch />
+            <LanguageSwitch lang={lang} />
+            <ThemeSwitch lang={lang} />
           </nav>
         </header>
         <main>{children}</main>

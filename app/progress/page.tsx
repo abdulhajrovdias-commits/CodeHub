@@ -50,10 +50,27 @@ export default async function Progress() {
     attempts.map((row) => [row.studentId + "/" + row.lessonId, row]),
   );
 
+  const totalAttempts = attempts.reduce((n, a) => n + a._count.id, 0);
+  const scoreSum = attempts.reduce((n, a) => n + (a._sum.score ?? 0), 0);
   return (
     <>
       <Link href="/">← Кабинет</Link>
       <h1>{personal ? "Мой прогресс" : "Прогресс студентов"}</h1>
+      <div className="metrics">
+        {[
+          ["Курсы", courses.length],
+          ["Попытки", totalAttempts],
+          [
+            "Средний балл",
+            totalAttempts ? Math.round(scoreSum / totalAttempts) + "%" : "—",
+          ],
+        ].map(([label, value]) => (
+          <div className="metric" key={label}>
+            <small>{label}</small>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
       {!courses.length && (
         <p>
           {personal
@@ -64,6 +81,28 @@ export default async function Progress() {
       {courses.map((course) => (
         <section key={course.id}>
           <h2>{course.title}</h2>
+          <h3>
+            {personal
+              ? "Лучшие оценки по урокам"
+              : "Среднее лучших оценок студентов"}
+          </h3>
+          <div className="analytics-bars">
+            {course.lessons.map((l) => {
+              const scores = course.enrollments
+                .map((e) => results.get(e.user.id + "/" + l.id)?._max.score)
+                .filter((n): n is number => n !== undefined && n !== null);
+              const avg = scores.length
+                ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+                : 0;
+              return (
+                <div key={l.id}>
+                  <span>{l.title}</span>
+                  <progress aria-label={l.title} value={avg} max={100} />
+                  <strong>{scores.length ? avg + "%" : "—"}</strong>
+                </div>
+              );
+            })}
+          </div>
           {!course.enrollments.length && (
             <p>На курс пока никто не записался.</p>
           )}

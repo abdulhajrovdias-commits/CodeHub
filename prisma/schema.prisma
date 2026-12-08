@@ -14,17 +14,18 @@ enum Role {
 }
 
 model User {
-  id           Int          @id @default(autoincrement())
-  email        String       @unique
+  id           Int            @id @default(autoincrement())
+  email        String         @unique
   name         String
   passwordHash String
-  role         Role         @default(STUDENT)
+  role         Role           @default(STUDENT)
   examRuns     ExamRun[]
   sessions     Session[]
   courses      Course[]
   enrollments  Enrollment[]
   attempts     Attempt[]
   tutoring     TutorMessage[]
+  certificates Certificate[]
 }
 
 model Session {
@@ -35,14 +36,15 @@ model Session {
 }
 
 model Course {
-  id          Int          @id @default(autoincrement())
-  title       String
-  ownerId     Int
-  owner       User         @relation(fields: [ownerId], references: [id])
-  published   Boolean      @default(false)
-  seedKey     String?      @unique
-  lessons     Lesson[]
-  enrollments Enrollment[]
+  id           Int           @id @default(autoincrement())
+  title        String
+  ownerId      Int
+  owner        User          @relation(fields: [ownerId], references: [id])
+  published    Boolean       @default(false)
+  seedKey      String?       @unique
+  lessons      Lesson[]
+  enrollments  Enrollment[]
+  certificates Certificate[]
 }
 
 model Enrollment {
@@ -56,9 +58,9 @@ model Enrollment {
 }
 
 model Lesson {
-  id        Int        @id @default(autoincrement())
+  id        Int         @id @default(autoincrement())
   courseId  Int
-  course    Course     @relation(fields: [courseId], references: [id])
+  course    Course      @relation(fields: [courseId], references: [id])
   title     String
   theory    String
   example   String
@@ -100,11 +102,12 @@ model LoginLimit {
 }
 
 model Exam {
-  lessonId Int       @id
-  lesson   Lesson    @relation(fields: [lessonId], references: [id])
-  final    Boolean
-  rules    String[]
-  runs     ExamRun[]
+  durationMinutes Int       @default(0)
+  lessonId        Int       @id
+  lesson          Lesson    @relation(fields: [lessonId], references: [id])
+  final           Boolean
+  rules           String[]
+  runs            ExamRun[]
 }
 
 model ExamRun {
@@ -116,6 +119,8 @@ model ExamRun {
   final     Boolean
   rules     String[]
   started   DateTime    @default(now())
+  deadline  DateTime?
+  draft     Json?
   attemptId Int?        @unique
   attempt   Attempt?    @relation(fields: [attemptId], references: [id])
   ip        String
@@ -138,18 +143,32 @@ model ExamEvent {
 }
 
 model CodingTask {
- lessonId Int @id
- lesson Lesson @relation(fields:[lessonId],references:[id])
- cases Json
+  lessonId Int    @id
+  lesson   Lesson @relation(fields: [lessonId], references: [id])
+  cases    Json
 }
 
 model TutorMessage {
-  id Int @id @default(autoincrement())
-  userId Int
-  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
-  question String
-  answer String
-  source String
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question  String
+  answer    String
+  source    String
   createdAt DateTime @default(now())
-  @@index([userId,id])
+
+  @@index([userId, id])
+}
+
+model Certificate {
+  id          String   @id
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+  courseId    Int
+  course      Course   @relation(fields: [courseId], references: [id])
+  studentName String
+  courseTitle String
+  issuedAt    DateTime @default(now())
+
+  @@unique([userId, courseId])
 }

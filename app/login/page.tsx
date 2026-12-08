@@ -1,24 +1,55 @@
 import { authenticate } from "../../lib/actions";
-const errors: Record<string, string> = {
-  limit: "Слишком много попыток. Попробуйте через 10 минут.",
-  input: "Проверьте почту, имя и длину пароля.",
-  used: "Этот адрес уже зарегистрирован.",
-  login: "Проверьте почту и пароль.",
-};
+import { language } from "../../lib/language";
 export default async function Login({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   const { error } = await searchParams;
+  const { t } = await language();
   return (
     <>
-      <div className="login-hero"><div><small>CODEHUB / PYTHON</small><h1>Освойте Python.<br/>От идеи до кода.</h1><p>Интерактивные уроки, практические задачи, тесты и персональный прогресс в одной платформе.</p><div className="hero-features"><span>Изучайте</span><span>Практикуйтесь</span><span>Получайте оценку</span></div></div><div className="terminal-preview"><div className="terminal-top"><i/><i/><i/><span>main.py</span></div><pre><span>def</span> greet(name):<br/>    return f"Привет, {"{name}"}!"<br/><br/>print(greet("Python"))</pre><div className="terminal-output">› Привет, Python!<br/><small>Программа завершена</small></div></div></div>
-      {error && <p role="alert">{errors[error]}</p>}
+      <div className="login-hero">
+        <div>
+          <small>CODEHUB / PYTHON</small>
+          <h1>
+            {t.headline}
+            <br />
+            {t.subheading}
+          </h1>
+          <p>{t.intro}</p>
+          <div className="hero-features">
+            <span>{t.learn}</span>
+            <span>{t.practice}</span>
+            <span>{t.grade}</span>
+          </div>
+        </div>
+        <div className="terminal-preview">
+          <div className="terminal-top">
+            <i />
+            <i />
+            <i />
+            <span>main.py</span>
+          </div>
+          <pre>
+            <span>def</span> greet(name):
+            <br /> return f"Привет, {"{name}"}!"
+            <br />
+            <br />
+            print(greet("Python"))
+          </pre>
+          <div className="terminal-output">
+            › Привет, Python!
+            <br />
+            <small>{t.done}</small>
+          </div>
+        </div>
+      </div>
+      {error && <p role="alert">{t.errors[error as keyof typeof t.errors]}</p>}
       <div className="grid">
         {[false, true].map((reg) => (
           <section key={String(reg)}>
-            <h2>{reg ? "Регистрация студента" : "Вход в кабинет"}</h2>
+            <h2>{reg ? t.register : t.login}</h2>
             <form action={authenticate}>
               <input
                 type="hidden"
@@ -27,7 +58,7 @@ export default async function Login({
               />
               {reg && (
                 <label>
-                  Имя
+                  {t.name}
                   <input
                     name="name"
                     required
@@ -37,7 +68,7 @@ export default async function Login({
                 </label>
               )}
               <label>
-                Электронная почта
+                {t.email}
                 <input
                   type="email"
                   required
@@ -47,7 +78,7 @@ export default async function Login({
                 />
               </label>
               <label>
-                {reg ? "Пароль (от 10 символов)" : "Пароль"}
+                {reg ? t.newPassword : t.password}
                 <input
                   required
                   name="password"
@@ -57,7 +88,7 @@ export default async function Login({
                   autoComplete={reg ? "new-password" : "current-password"}
                 />
               </label>
-              <button>{reg ? "Создать аккаунт" : "Войти"}</button>
+              <button>{reg ? t.signUp : t.signIn}</button>
             </form>
           </section>
         ))}

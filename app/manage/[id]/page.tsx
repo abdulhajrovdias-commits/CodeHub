@@ -51,6 +51,11 @@ export default async function Manage({
         {lessons.map((l) => (
           <details key={l.id}>
             <summary>{l.title}</summary>
+            <p>
+              <Link href={"/manage/" + id + "/edit/" + l.id}>
+                Редактировать материал →
+              </Link>
+            </p>
             <p className="prose">{l.theory}</p>
             <pre>{l.example}</pre>
             {l.questions.map((q) => (

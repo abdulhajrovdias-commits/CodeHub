@@ -3,12 +3,10 @@ import { db } from "../lib/db";
 import { viewer } from "../lib/session";
 import { createCourse, enroll, logout, setRole } from "../lib/actions";
 export const dynamic = "force-dynamic";
-const roles = {
-  ADMIN: "Администратор",
-  TEACHER: "Преподаватель",
-  STUDENT: "Студент",
-};
+import { language } from "../lib/language";
 export default async function Home() {
+  const { t } = await language();
+  const roles = { ADMIN: t.admin, TEACHER: t.teacher, STUDENT: t.student };
   const u = await viewer(),
     student = u.role === "STUDENT";
   const courses = await db.course.findMany({
@@ -39,53 +37,100 @@ export default async function Home() {
           select: { id: true, name: true, email: true, role: true },
         })
       : [];
-  const enrolled = student ? courses.filter(c=>c.enrollments.length) : courses;
-  const total = enrolled.reduce((n,c)=>n+c.lessons.length,0);
-  const completed = enrolled.reduce((n,c)=>n+c.lessons.filter(l=>l.attempts.some(a=>a.passed)).length,0);
-  const enrollmentCount = courses.reduce((n,c)=>n+c._count.enrollments,0);
+  const enrolled = student
+    ? courses.filter((c) => c.enrollments.length)
+    : courses;
+  const total = enrolled.reduce((n, c) => n + c.lessons.length, 0);
+  const completed = enrolled.reduce(
+    (n, c) =>
+      n + c.lessons.filter((l) => l.attempts.some((a) => a.passed)).length,
+    0,
+  );
+  const enrollmentCount = courses.reduce((n, c) => n + c._count.enrollments, 0);
   return (
     <>
       <div className="bar">
         <span>
           {roles[u.role]} · {u.name}
         </span>
-        <Link href="/progress">Прогресс</Link>
+        <Link href="/progress">{t.progress}</Link>
+        {student && <Link href="/certificates">{t.certificates}</Link>}
         <form action={logout}>
-          <button className="quiet">Выйти</button>
+          <button className="quiet">{t.logout}</button>
         </form>
       </div>
-      <div className="dashboard-hero"><div><small>PYTHON / {roles[u.role].toUpperCase()}</small><h1>{student ? "Моё обучение" : "Управление курсами"}</h1><p>{student?"Продолжайте учиться в своём темпе.":"Учебные материалы и результаты в одном кабинете."}</p></div><Link className="hero-action" href="/assistant">✦ Помощник Python →</Link></div>
-      <div className="metrics">{(student ? [["Мои курсы",enrolled.length],["Уроки пройдены",completed+" / "+total],["Прогресс",total?Math.round(completed*100/total)+"%":"0%"]] : [["Курсы",courses.length],["Уроки и задания",total],["Записи студентов",enrollmentCount]]).map(([label,value])=><div key={label} className="metric"><small>{label}</small><strong>{value}</strong></div>)}</div>
-      {u.role==="ADMIN"&&<section className="data-card"><div><h2>База данных PostgreSQL</h2><p>Пользователи, учебные материалы, попытки и журнал событий.</p></div><Link href="/database">Открыть статистику →</Link></section>}
+      <div className="dashboard-hero">
+        <div>
+          <small>PYTHON / {roles[u.role].toUpperCase()}</small>
+          <h1>{student ? t.learning : t.manage}</h1>
+          <p>{student ? t.continue : t.staffIntro}</p>
+        </div>
+        <Link className="hero-action" href="/assistant">
+          ✦ {t.assistant} Python →
+        </Link>
+      </div>
+      <div className="metrics">
+        {(student
+          ? [
+              [t.mine, enrolled.length],
+              [t.finished, completed + " / " + total],
+              [
+                t.progress,
+                total ? Math.round((completed * 100) / total) + "%" : "0%",
+              ],
+            ]
+          : [
+              [t.courses, courses.length],
+              [t.materials, total],
+              [t.enrollments, enrollmentCount],
+            ]
+        ).map(([label, value]) => (
+          <div key={label} className="metric">
+            <small>{label}</small>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+      {u.role === "ADMIN" && (
+        <section className="data-card">
+          <div>
+            <h2>{t.database}</h2>
+            <p>{t.dbIntro}</p>
+          </div>
+          <Link href="/database">{t.stats} →</Link>
+        </section>
+      )}
       {!student && (
         <section>
-          <h2>Новый курс</h2>
+          <h2>{t.newCourse}</h2>
           <form className="inline" action={createCourse}>
             <input
-              aria-label="Название курса"
-              placeholder="Название курса"
+              aria-label={t.courseName}
+              placeholder={t.courseName}
               required
               maxLength={160}
               name="title"
             />
-            <button>Создать</button>
+            <button>{t.create}</button>
           </form>
         </section>
       )}
-      {courses.length === 0 && <p>Доступных курсов пока нет.</p>}
+      {courses.length === 0 && <p>{t.empty}</p>}
       {courses.map((c) => {
         const done = c.lessons.filter((l) =>
           l.attempts.some((a) => a.passed),
         ).length;
         return (
           <section key={c.id} className="course-card">
-            <small>PYTHON · {c.lessons.length} уроков</small>
+            <small>
+              PYTHON · {c.lessons.length} {t.lessons}
+            </small>
             <h2>{c.title}</h2>
             {student ? (
               c.enrollments.length ? (
                 <>
                   <p>
-                    Пройдено {done} из {c.lessons.length}
+                    {t.completed} {done} {t.of} {c.lessons.length}
                   </p>
                   <progress value={done} max={c.lessons.length || 1} />
                   <ol>
@@ -105,16 +150,16 @@ export default async function Home() {
                 </>
               ) : (
                 <form action={enroll.bind(null, c.id)}>
-                  <button>Записаться</button>
+                  <button>{t.enroll}</button>
                 </form>
               )
             ) : (
               <>
                 <p>
-                  {c.published ? "Опубликован" : "Черновик"} · Записано
-                  студентов: {c._count.enrollments}
+                  {c.published ? t.published : t.draft} · {t.enrollments}:{" "}
+                  {c._count.enrollments}
                 </p>
-                <Link href={"/manage/" + c.id}>Материалы и журнал →</Link>
+                <Link href={"/manage/" + c.id}>{t.journal} →</Link>
               </>
             )}
           </section>
@@ -122,7 +167,9 @@ export default async function Home() {
       })}
       {u.role === "ADMIN" && (
         <section>
-          <h2>Пользователи ({users.length})</h2>
+          <h2>
+            {t.users} ({users.length})
+          </h2>
           {users.map((person) => (
             <div className="row" key={person.id}>
               <span>
@@ -143,7 +190,7 @@ export default async function Home() {
                       </option>
                     ))}
                   </select>
-                  <button>Сохранить</button>
+                  <button>{t.save}</button>
                 </form>
               )}
             </div>

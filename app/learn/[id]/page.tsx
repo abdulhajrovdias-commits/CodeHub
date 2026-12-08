@@ -49,6 +49,7 @@ export default async function Lesson({
       {l.exam ? (
         <Runner
           id={id}
+          duration={l.exam.durationMinutes}
           final={(l.exam.runs[0] ?? l.exam).final}
           active={(l.exam.runs[0] ?? l.exam).rules as Rule[]}
           closed={l.exam.final && !l.exam.runs.length && l.attempts.length > 0}

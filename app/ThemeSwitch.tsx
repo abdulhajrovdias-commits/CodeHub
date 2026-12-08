@@ -1,7 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 type Theme = "system" | "light" | "dark";
-export default function ThemeSwitch() {
+export default function ThemeSwitch({
+  lang = "ru",
+}: {
+  lang?: "ru" | "kk" | "en";
+}) {
+  const labels = {
+    ru: ["Тема оформления", "Системная", "Светлая", "Тёмная"],
+    kk: ["Тақырып", "Жүйелік", "Ашық", "Қараңғы"],
+    en: ["Theme", "System", "Light", "Dark"],
+  }[lang];
   const [theme, setTheme] = useState<Theme>("system");
   useEffect(() => {
     try {
@@ -27,13 +36,13 @@ export default function ThemeSwitch() {
         {theme === "dark" ? "☾" : theme === "light" ? "☀" : "◐"}
       </span>
       <select
-        aria-label="Тема оформления"
+        aria-label={labels[0]}
         value={theme}
         onChange={(e) => change(e.target.value as Theme)}
       >
-        <option value="system">Системная</option>
-        <option value="light">Светлая</option>
-        <option value="dark">Тёмная</option>
+        <option value="system">{labels[1]}</option>
+        <option value="light">{labels[2]}</option>
+        <option value="dark">{labels[3]}</option>
       </select>
     </label>
   );
